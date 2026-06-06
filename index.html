@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StockApp">
+<meta name="description" content="Control de stock con QR, pedidos y sincronización">
+<title>StockApp</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap">
+<style>
+:root {
+  --bg: #0f172a;
+  --bg2: #1e293b;
+  --bg3: #334155;
+  --surface: #1e293b;
+  --surface2: #293548;
+  --border: rgba(148,163,184,0.15);
+  --border2: rgba(148,163,184,0.25);
+  --text: #f1f5f9;
+  --text2: #94a3b8;
+  --text3: #64748b;
+  --accent: #38bdf8;
+  --accent2: #0ea5e9;
+  --accent-bg: rgba(56,189,248,0.1);
+  --green: #4ade80;
+  --green-bg: rgba(74,222,128,0.1);
+  --amber: #fbbf24;
+  --amber-bg: rgba(251,191,36,0.1);
+  --red: #f87171;
+  --red-bg: rgba(248,113,113,0.1);
+  --purple: #a78bfa;
+  --purple-bg: rgba(167,139,250,0.1);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-xs: 6px;
+  --nav-h: 64px;
+  --header-h: 56px;
+  --font-display: 'Syne', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:15px;overscroll-behavior:none}
+body{display:flex;flex-direction:column;max-width:600px;margin:0 auto;position:relative}
+
+/* HEADER */
+.header{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--border);height:var(--header-h);display:flex;align-items:center;padding:0 16px;gap:12px}
+.header-logo{font-family:var(--font-display);font-weight:800;font-size:20px;color:var(--text);letter-spacing:-0.5px;display:flex;align-items:center;gap:8px}
+.header-logo span{color:var(--accent)}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.sync-pill{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2);background:var(--bg2);border:1px solid var(--border);border-radius:99px;padding:4px 10px}
+.sync-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+
+/* MAIN SCROLL AREA */
+.main{flex:1;overflow-y:auto;padding-bottom:calc(var(--nav-h) + 8px);-webkit-overflow-scrolling:touch}
+
+/* BOTTOM NAV */
+.bottom-nav{position:sticky;bottom:0;z-index:50;background:var(--bg);border-top:1px solid var(--border);height:var(--nav-h);display:flex;align-items:stretch}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;color:var(--text3);font-size:10px;font-weight:500;letter-spacing:0.3px;transition:color 0.15s;border:none;background:none;padding:0;font-family:var(--font-body)}
+.nav-item.active{color:var(--accent)}
+.nav-icon{font-size:22px;line-height:1}
+.nav-item.active .nav-icon{transform:scale(1.1)}
+
+/* PANELS */
+.panel{display:none;padding:16px}
+.panel.active{display:block}
+
+/* STATS */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px}
+.stat-label{font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;font-family:var(--font-display);font-weight:600}
+.stat-val{font-size:26px;font-weight:700;font-family:var(--font-display);color:var(--text)}
+.stat-val.accent{color:var(--accent)}
+.stat-val.green{color:var(--green)}
+.stat-val.amber{color:var(--amber)}
+.stat-val.red{color:var(--red)}
+
+/* TOOLBAR */
+.toolbar{display:flex;gap:8px;margin-bottom:14px;align-items:center}
+.search-box{flex:1;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;color:var(--text);font-size:14px;font-family:var(--font-body);outline:none}
+.search-box::placeholder{color:var(--text3)}
+.search-box:focus{border-color:var(--accent)}
+.btn-add{background:var(--accent);color:#0f172a;border:none;border-radius:var(--radius-sm);padding:10px 14px;font-size:13px;font-weight:700;font-family:var(--font-display);cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap;letter-spacing:0.2px}
+.btn-add:active{opacity:0.85;transform:scale(0.97)}
+
+/* PRODUCT CARDS */
+.product-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:10px;position:relative}
+.product-card:active{background:var(--surface2)}
+.prod-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px}
+.prod-name{font-size:15px;font-weight:600;font-family:var(--font-display);color:var(--text);line-height:1.3}
+.prod-code{font-size:11px;font-family:var(--font-mono);color:var(--text3);margin-top:2px}
+.prod-badges{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600;font-family:var(--font-display);letter-spacing:0.2px}
+.badge-ok{background:var(--green-bg);color:var(--green)}
+.badge-low{background:var(--amber-bg);color:var(--amber)}
+.badge-out{background:var(--red-bg);color:var(--red)}
+.badge-envio{background:var(--accent-bg);color:var(--accent)}
+.badge-prep{background:var(--amber-bg);color:var(--amber)}
+.badge-reservado{background:var(--purple-bg);color:var(--purple)}
+.badge-entregado{background:var(--green-bg);color:var(--green)}
+.prod-info{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-bottom:10px}
+.prod-info-item{display:flex;flex-direction:column;gap:1px}
+.info-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.4px;font-family:var(--font-display);font-weight:600}
+.info-val{font-size:13px;color:var(--text2)}
+.info-val.big{font-size:16px;font-weight:700;font-family:var(--font-mono);color:var(--accent)}
+.prod-footer{display:flex;gap:8px;border-top:1px solid var(--border);padding-top:10px;margin-top:4px}
+.btn-icon{background:var(--bg3);border:none;border-radius:var(--radius-xs);padding:8px 12px;color:var(--text2);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:5px;font-family:var(--font-body);font-weight:500}
+.btn-icon:active{opacity:0.7}
+.btn-icon.danger{color:var(--red)}
+.qty-control{margin-left:auto;display:flex;align-items:center;gap:0;background:var(--bg3);border-radius:var(--radius-xs);overflow:hidden}
+.qty-btn{background:none;border:none;color:var(--text2);width:36px;height:34px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:300}
+.qty-btn:active{background:var(--border);color:var(--text)}
+.qty-display{min-width:36px;text-align:center;font-family:var(--font-mono);font-size:14px;font-weight:500;color:var(--text);padding:0 4px}
+
+/* EMPTY STATE */
+.empty{text-align:center;padding:48px 24px;color:var(--text3)}
+.empty-icon{font-size:48px;margin-bottom:12px;opacity:0.4}
+.empty-text{font-size:14px;font-family:var(--font-display)}
+
+/* PEDIDO CARDS */
+.pedido-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:10px}
+.ped-header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px}
+.ped-name{font-size:15px;font-weight:600;font-family:var(--font-display)}
+.ped-meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-bottom:10px}
+.ped-footer{display:flex;gap:8px;align-items:center;border-top:1px solid var(--border);padding-top:10px}
+.ped-date{font-size:11px;color:var(--text3);font-family:var(--font-mono);margin-left:auto}
+
+/* FILTER ROW */
+.filter-row{display:flex;gap:8px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px;-ms-overflow-style:none;scrollbar-width:none}
+.filter-row::-webkit-scrollbar{display:none}
+.filter-chip{flex-shrink:0;padding:7px 14px;border-radius:99px;border:1px solid var(--border);background:var(--bg2);color:var(--text2);font-size:12px;font-weight:600;font-family:var(--font-display);cursor:pointer;transition:all 0.15s;white-space:nowrap}
+.filter-chip.active{background:var(--accent);color:#0f172a;border-color:var(--accent)}
+.filter-chip:active{transform:scale(0.95)}
+
+/* QR PANEL */
+.qr-scan-box{background:var(--bg2);border:2px dashed var(--border2);border-radius:var(--radius);padding:32px 20px;text-align:center;margin-bottom:16px;cursor:pointer;transition:border-color 0.15s}
+.qr-scan-box:active{border-color:var(--accent);background:var(--accent-bg)}
+.qr-scan-icon{font-size:56px;margin-bottom:10px;line-height:1}
+.qr-scan-title{font-family:var(--font-display);font-weight:700;font-size:16px;margin-bottom:4px}
+.qr-scan-sub{font-size:13px;color:var(--text2)}
+.qr-result-card{background:var(--accent-bg);border:1px solid rgba(56,189,248,0.3);border-radius:var(--radius);padding:14px 16px;margin-bottom:16px;display:none}
+.qr-result-title{font-family:var(--font-display);font-weight:700;font-size:14px;color:var(--accent);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.qr-result-body{font-size:13px;color:var(--text2);line-height:1.7}
+.qr-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.qr-action-btn{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 12px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-family:var(--font-display);font-weight:600;color:var(--text2);transition:all 0.15s}
+.qr-action-btn:active{background:var(--bg3);transform:scale(0.97)}
+.qr-action-btn-icon{font-size:28px;line-height:1}
+.qr-gen-section{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;display:none}
+.qr-gen-title{font-family:var(--font-display);font-weight:700;font-size:14px;margin-bottom:12px;color:var(--text2)}
+.qr-canvas-wrap{text-align:center;padding:16px 0}
+#qr-canvas{border-radius:var(--radius-sm)}
+.qr-canvas-label{font-size:12px;color:var(--text3);font-family:var(--font-mono);margin-top:8px}
+.video-wrap{border-radius:var(--radius);overflow:hidden;margin-bottom:10px;background:black;display:none}
+#qr-video{width:100%;display:block;max-height:300px;object-fit:cover}
+
+/* MODAL / DRAWER */
+.drawer-bg{position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:200;display:none;align-items:flex-end;justify-content:center}
+.drawer-bg.open{display:flex}
+.drawer{background:var(--bg2);border-radius:20px 20px 0 0;padding:20px 20px 32px;width:100%;max-width:600px;max-height:90vh;overflow-y:auto}
+.drawer-handle{width:36px;height:4px;background:var(--border2);border-radius:99px;margin:0 auto 20px}
+.drawer-title{font-family:var(--font-display);font-weight:800;font-size:18px;margin-bottom:20px;color:var(--text)}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;font-family:var(--font-display);font-weight:600;margin-bottom:6px}
+.field input,.field select,.field textarea{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px;color:var(--text);font-size:15px;font-family:var(--font-body);outline:none;-webkit-appearance:none;appearance:none}
+.field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14L2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}
+.field input:focus,.field select:focus{border-color:var(--accent);background:var(--bg)}
+.field .hint{font-size:11px;color:var(--text3);margin-top:4px}
+.drawer-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.btn-cancel{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;color:var(--text2);font-size:14px;font-weight:600;font-family:var(--font-display);cursor:pointer}
+.btn-save{background:var(--accent);border:none;border-radius:var(--radius-sm);padding:14px;color:#0f172a;font-size:14px;font-weight:700;font-family:var(--font-display);cursor:pointer}
+.btn-cancel:active,.btn-save:active{transform:scale(0.97);opacity:0.85}
+
+/* SECTION HEADER */
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.section-title{font-family:var(--font-display);font-weight:800;font-size:20px;color:var(--text)}
+.section-count{font-family:var(--font-mono);font-size:12px;color:var(--text3);background:var(--bg3);padding:3px 8px;border-radius:99px}
+
+/* Toast */
+.toast{position:fixed;top:70px;left:50%;transform:translateX(-50%) translateY(-10px);background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:10px 20px;font-size:13px;font-family:var(--font-display);font-weight:600;color:var(--text);z-index:300;opacity:0;transition:all 0.25s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.success{border-color:rgba(74,222,128,0.4);color:var(--green)}
+.toast.error{border-color:rgba(248,113,113,0.4);color:var(--red)}
+
+@media (min-width:600px){
+  body{border-left:1px solid var(--border);border-right:1px solid var(--border)}
+  .drawer{border-radius:var(--radius) var(--radius) 0 0}
+}
+
+/* PWA safe area */
+@supports(padding-bottom:env(safe-area-inset-bottom)){
+  .bottom-nav{padding-bottom:env(safe-area-inset-bottom)}
+}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:99px}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-logo">📦 Stock<span>App</span></div>
+  <div class="header-right">
+    <div class="sync-pill">
+      <span class="sync-dot"></span>
+      Sincronizado
+    </div>
+  </div>
+</header>
+
+<!-- MAIN -->
+<main class="main" id="main">
+
+  <!-- INVENTARIO -->
+  <div class="panel active" id="panel-stock">
+    <div class="stats-grid" id="stats-grid"></div>
+    <div class="section-header">
+      <span class="section-title">Inventario</span>
+      <span class="section-count" id="stock-count">0</span>
+    </div>
+    <div class="toolbar">
+      <input class="search-box" id="search-stock" placeholder="🔍  Buscar producto..." oninput="renderStock()">
+      <button class="btn-add" onclick="openDrawer('product')">+ Nuevo</button>
+    </div>
+    <div id="stock-list"></div>
+  </div>
+
+  <!-- PEDIDOS -->
+  <div class="panel" id="panel-pedidos">
+    <div class="section-header">
+      <span class="section-title">Pedidos</span>
+      <span class="section-count" id="pedidos-count">0</span>
+    </div>
+    <div class="filter-row" id="filter-row">
+      <button class="filter-chip active" onclick="setFilter('')">Todos</button>
+      <button class="filter-chip" onclick="setFilter('reservado')">Reservado</button>
+      <button class="filter-chip" onclick="setFilter('en preparacion')">En preparación</button>
+      <button class="filter-chip" onclick="setFilter('en envio')">En envío</button>
+      <button class="filter-chip" onclick="setFilter('entregado')">Entregado</button>
+    </div>
+    <div class="toolbar">
+      <input class="search-box" id="search-ped" placeholder="🔍  Buscar pedido..." oninput="renderPedidos()" style="flex:1">
+      <button class="btn-add" onclick="openDrawer('pedido')">+ Nuevo</button>
+    </div>
+    <div id="pedidos-list"></div>
+  </div>
+
+  <!-- QR -->
+  <div class="panel" id="panel-qr">
+    <div class="section-header">
+      <span class="section-title">Lector QR</span>
+    </div>
+
+    <div class="qr-scan-box" onclick="handleScanTap()" id="qr-scan-box">
+      <div class="qr-scan-icon">📷</div>
+      <div class="qr-scan-title">Escanear código QR</div>
+      <div class="qr-scan-sub">Tocá para abrir la cámara</div>
+    </div>
+
+    <div class="video-wrap" id="video-wrap">
+      <video id="qr-video" autoplay playsinline muted></video>
+    </div>
+
+    <div class="qr-result-card" id="qr-result">
+      <div class="qr-result-title">✅ Producto encontrado</div>
+      <div class="qr-result-body" id="qr-result-body"></div>
+    </div>
+
+    <div class="qr-actions">
+      <button class="qr-action-btn" onclick="toggleQRGen()">
+        <span class="qr-action-btn-icon">🔲</span>
+        Generar QR
+      </button>
+      <button class="qr-action-btn" onclick="simulateScan()">
+        <span class="qr-action-btn-icon">⚡</span>
+        Simular escaneo
+      </button>
+    </div>
+
+    <div class="qr-gen-section" id="qr-gen-section">
+      <div class="qr-gen-title">Generar QR para producto</div>
+      <div class="field">
+        <label>Seleccionar producto</label>
+        <select id="qr-select" onchange="drawQR()">
+          <option value="">-- Elegí un producto --</option>
+        </select>
+      </div>
+      <div class="qr-canvas-wrap" id="qr-canvas-wrap" style="display:none">
+        <canvas id="qr-canvas" width="200" height="200"></canvas>
+        <div class="qr-canvas-label" id="qr-canvas-label"></div>
+        <button class="btn-icon" style="margin:10px auto 0;display:flex;justify-content:center" onclick="downloadQR()">⬇ Descargar QR</button>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-item active" onclick="switchTab('stock')" id="nav-stock">
+    <span class="nav-icon">📦</span>
+    Inventario
+  </button>
+  <button class="nav-item" onclick="switchTab('pedidos')" id="nav-pedidos">
+    <span class="nav-icon">🛒</span>
+    Pedidos
+  </button>
+  <button class="nav-item" onclick="switchTab('qr')" id="nav-qr">
+    <span class="nav-icon">📷</span>
+    QR
+  </button>
+</nav>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- DRAWER: PRODUCTO -->
+<div class="drawer-bg" id="drawer-product" onclick="bgClose(event,'product')">
+  <div class="drawer">
+    <div class="drawer-handle"></div>
+    <div class="drawer-title" id="drawer-product-title">Nuevo producto</div>
+    <div class="field"><label>Código / SKU</label><input type="text" id="p-id" placeholder="Ej: SKU-001"></div>
+    <div class="field"><label>Nombre del producto</label><input type="text" id="p-nombre" placeholder="Ej: Auriculares Bluetooth"></div>
+    <div class="field"><label>Modelo</label><input type="text" id="p-modelo" placeholder="Ej: Sony WH-1000XM5"></div>
+    <div class="field"><label>Característica</label><input type="text" id="p-caract" placeholder="Ej: Color Negro, 30hs batería"></div>
+    <div class="field"><label>Precio ($)</label><input type="number" id="p-precio" placeholder="0.00" min="0" step="0.01" inputmode="decimal"></div>
+    <div class="field"><label>Cantidad inicial</label><input type="number" id="p-cant" placeholder="0" min="0" inputmode="numeric"></div>
+    <div class="drawer-actions">
+      <button class="btn-cancel" onclick="closeDrawer('product')">Cancelar</button>
+      <button class="btn-save" onclick="saveProduct()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- DRAWER: PEDIDO -->
+<div class="drawer-bg" id="drawer-pedido" onclick="bgClose(event,'pedido')">
+  <div class="drawer">
+    <div class="drawer-handle"></div>
+    <div class="drawer-title">Nuevo pedido</div>
+    <div class="field">
+      <label>Producto</label>
+      <select id="ped-prod" onchange="updateStockHint()" style="width:100%"></select>
+    </div>
+    <div class="field">
+      <label>Cantidad</label>
+      <input type="number" id="ped-cant" value="1" min="1" inputmode="numeric">
+      <div class="hint" id="ped-hint"></div>
+    </div>
+    <div class="field">
+      <label>Método de pago</label>
+      <select id="ped-pago">
+        <option>Efectivo</option>
+        <option>Tarjeta de crédito</option>
+        <option>Tarjeta de débito</option>
+        <option>Transferencia</option>
+        <option>Mercado Pago</option>
+        <option>Cuenta DNI</option>
+        <option>MODO</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Estado del pedido</label>
+      <select id="ped-estado">
+        <option value="reservado">Reservado</option>
+        <option value="en preparacion">En preparación</option>
+        <option value="en envio">En envío</option>
+        <option value="entregado">Entregado</option>
+      </select>
+    </div>
+    <div class="drawer-actions">
+      <button class="btn-cancel" onclick="closeDrawer('pedido')">Cancelar</button>
+      <button class="btn-save" onclick="savePedido()">Crear pedido</button>
+    </div>
+  </div>
+</div>
+
+<!-- DRAWER: EDIT ESTADO -->
+<div class="drawer-bg" id="drawer-estado" onclick="bgClose(event,'estado')">
+  <div class="drawer">
+    <div class="drawer-handle"></div>
+    <div class="drawer-title">Cambiar estado</div>
+    <div class="field">
+      <label>Nuevo estado</label>
+      <select id="edit-estado">
+        <option value="reservado">Reservado</option>
+        <option value="en preparacion">En preparación</option>
+        <option value="en envio">En envío</option>
+        <option value="entregado">Entregado</option>
+      </select>
+    </div>
+    <div class="drawer-actions">
+      <button class="btn-cancel" onclick="closeDrawer('estado')">Cancelar</button>
+      <button class="btn-save" onclick="applyEstado()">Actualizar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SK = 'stockapp-v3';
+let editProdId = null;
+let editPedId = null;
+let filterEstado = '';
+let camStream = null;
+let scanInterval = null;
+
+function load() {
+  try {
+    const d = localStorage.getItem(SK);
+    if (d) return JSON.parse(d);
+  } catch(e){}
+  return {
+    products: [
+      {id:'SKU-001',nombre:'Auriculares Bluetooth',modelo:'Sony WH-1000XM5',caract:'Negro, 30hs batería',precio:89999,cant:12},
+      {id:'SKU-002',nombre:'Smartwatch',modelo:'Apple Watch SE 2',caract:'44mm GPS Medianoche',precio:199999,cant:3},
+      {id:'SKU-003',nombre:'Teclado mecánico',modelo:'Keychron K2',caract:'RGB, Switch Brown',precio:74999,cant:0},
+      {id:'SKU-004',nombre:'Mouse inalámbrico',modelo:'Logitech MX Master 3S',caract:'Grafito, 8000 DPI',precio:54999,cant:8},
+    ],
+    pedidos: [
+      {id:'PED-001',prodId:'SKU-001',cant:1,pago:'Mercado Pago',estado:'en envio',fecha:'2025-06-01'},
+      {id:'PED-002',prodId:'SKU-002',cant:1,pago:'Tarjeta de crédito',estado:'en preparacion',fecha:'2025-06-03'},
+      {id:'PED-003',prodId:'SKU-004',cant:2,pago:'Transferencia',estado:'reservado',fecha:'2025-06-04'},
+    ]
+  };
+}
+function save(d) {
+  try { localStorage.setItem(SK, JSON.stringify(d)); } catch(e){}
+}
+
+let data = load();
+
+function switchTab(tab) {
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('panel-'+tab).classList.add('active');
+  document.getElementById('nav-'+tab).classList.add('active');
+  if(tab==='qr') populateQRSelect();
+  if(tab==='pedidos') renderPedidos();
+}
+
+// ---- STOCK ----
+function stockBadge(c) {
+  if(c===0) return '<span class="badge badge-out">Sin stock</span>';
+  if(c<=3) return '<span class="badge badge-low">Stock bajo</span>';
+  return '<span class="badge badge-ok">En stock</span>';
+}
+function estadoBadge(e) {
+  const map={
+    'en envio':['badge-envio','En envío'],
+    'en preparacion':['badge-prep','En preparación'],
+    'reservado':['badge-reservado','Reservado'],
+    'entregado':['badge-entregado','Entregado']
+  };
+  const [cls,label]=map[e]||['badge-ok',e];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+function renderStats() {
+  const p = data.products;
+  const total = p.length;
+  const sinStock = p.filter(x=>x.cant===0).length;
+  const bajStock = p.filter(x=>x.cant>0&&x.cant<=3).length;
+  const valor = p.reduce((s,x)=>s+x.precio*x.cant,0);
+  document.getElementById('stats-grid').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Productos</div><div class="stat-val accent">${total}</div></div>
+    <div class="stat-card"><div class="stat-label">Valor total</div><div class="stat-val" style="font-size:18px;font-family:var(--font-mono)">$${valor.toLocaleString('es-AR')}</div></div>
+    <div class="stat-card"><div class="stat-label">Sin stock</div><div class="stat-val red">${sinStock}</div></div>
+    <div class="stat-card"><div class="stat-label">Stock bajo</div><div class="stat-val amber">${bajStock}</div></div>
+  `;
+}
+
+function renderStock() {
+  const q = (document.getElementById('search-stock').value||'').toLowerCase();
+  const items = data.products.filter(p=>!q||p.nombre.toLowerCase().includes(q)||p.modelo.toLowerCase().includes(q)||p.id.toLowerCase().includes(q));
+  document.getElementById('stock-count').textContent = items.length;
+  if(!items.length){
+    document.getElementById('stock-list').innerHTML=`<div class="empty"><div class="empty-icon">📦</div><div class="empty-text">No hay productos</div></div>`;
+    return;
+  }
+  document.getElementById('stock-list').innerHTML = items.map(p=>`
+    <div class="product-card" id="card-${p.id}">
+      <div class="prod-header">
+        <div>
+          <div class="prod-name">${p.nombre}</div>
+          <div class="prod-code">${p.id}</div>
+        </div>
+        <div class="prod-badges">${stockBadge(p.cant)}</div>
+      </div>
+      <div class="prod-info">
+        <div class="prod-info-item"><span class="info-label">Modelo</span><span class="info-val">${p.modelo}</span></div>
+        <div class="prod-info-item"><span class="info-label">Precio</span><span class="info-val big">$${Number(p.precio).toLocaleString('es-AR')}</span></div>
+        <div class="prod-info-item" style="grid-column:1/-1"><span class="info-label">Característica</span><span class="info-val">${p.caract}</span></div>
+      </div>
+      <div class="prod-footer">
+        <button class="btn-icon" onclick="editProduct('${p.id}')">✏️ Editar</button>
+        <button class="btn-icon danger" onclick="deleteProduct('${p.id}')">🗑 Eliminar</button>
+        <div class="qty-control">
+          <button class="qty-btn" onclick="adjustQty('${p.id}',-1)">−</button>
+          <span class="qty-display" id="qty-${p.id}">${p.cant}</span>
+          <button class="qty-btn" onclick="adjustQty('${p.id}',1)">+</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  renderStats();
+}
+
+function adjustQty(id, delta) {
+  const p = data.products.find(x=>x.id===id);
+  if(!p) return;
+  p.cant = Math.max(0, p.cant+delta);
+  save(data);
+  document.getElementById('qty-'+id).textContent = p.cant;
+  const card = document.getElementById('card-'+id);
+  const badge = card.querySelector('.prod-badges');
+  badge.innerHTML = stockBadge(p.cant);
+  renderStats();
+}
+
+function openDrawer(name) {
+  if(name==='product'){
+    editProdId=null;
+    document.getElementById('drawer-product-title').textContent='Nuevo producto';
+    ['p-id','p-nombre','p-modelo','p-caract'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('p-precio').value='';
+    document.getElementById('p-cant').value='';
+  }
+  if(name==='pedido') populatePedidoSelect();
+  document.getElementById('drawer-'+name).classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeDrawer(name){
+  document.getElementById('drawer-'+name).classList.remove('open');
+  document.body.style.overflow='';
+}
+function bgClose(e,name){if(e.target===e.currentTarget)closeDrawer(name);}
+
+function saveProduct() {
+  const id = document.getElementById('p-id').value.trim();
+  const nombre = document.getElementById('p-nombre').value.trim();
+  const modelo = document.getElementById('p-modelo').value.trim();
+  const caract = document.getElementById('p-caract').value.trim();
+  const precio = parseFloat(document.getElementById('p-precio').value)||0;
+  const cant = parseInt(document.getElementById('p-cant').value)||0;
+  if(!id||!nombre){toast('El código y el nombre son obligatorios','error');return;}
+  if(editProdId){
+    const idx = data.products.findIndex(p=>p.id===editProdId);
+    if(idx>=0) data.products[idx]={id,nombre,modelo,caract,precio,cant};
+  } else {
+    if(data.products.find(p=>p.id===id)){toast('Ya existe un producto con ese código','error');return;}
+    data.products.push({id,nombre,modelo,caract,precio,cant});
+  }
+  save(data);
+  closeDrawer('product');
+  renderStock();
+  toast(editProdId?'Producto actualizado':'Producto agregado','success');
+}
+
+function editProduct(id){
+  const p=data.products.find(x=>x.id===id);
+  if(!p) return;
+  editProdId=id;
+  document.getElementById('drawer-product-title').textContent='Editar producto';
+  document.getElementById('p-id').value=p.id;
+  document.getElementById('p-nombre').value=p.nombre;
+  document.getElementById('p-modelo').value=p.modelo;
+  document.getElementById('p-caract').value=p.caract;
+  document.getElementById('p-precio').value=p.precio;
+  document.getElementById('p-cant').value=p.cant;
+  openDrawer('product');
+}
+function deleteProduct(id){
+  if(!confirm('¿Eliminar este producto del inventario?')) return;
+  data.products=data.products.filter(p=>p.id!==id);
+  save(data);
+  renderStock();
+  toast('Producto eliminado');
+}
+
+// ---- PEDIDOS ----
+function setFilter(f){
+  filterEstado=f;
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+  const chips=document.querySelectorAll('.filter-chip');
+  const labels=['','reservado','en preparacion','en envio','entregado'];
+  const idx=labels.indexOf(f);
+  if(idx>=0) chips[idx].classList.add('active');
+  renderPedidos();
+}
+
+function renderPedidos(){
+  const q=(document.getElementById('search-ped').value||'').toLowerCase();
+  const rows=data.pedidos.filter(p=>{
+    const pr=data.products.find(x=>x.id===p.prodId)||{};
+    const matchQ=!q||(pr.nombre||'').toLowerCase().includes(q)||p.id.toLowerCase().includes(q);
+    const matchE=!filterEstado||p.estado===filterEstado;
+    return matchQ&&matchE;
+  });
+  document.getElementById('pedidos-count').textContent=rows.length;
+  if(!rows.length){
+    document.getElementById('pedidos-list').innerHTML=`<div class="empty"><div class="empty-icon">🛒</div><div class="empty-text">No hay pedidos</div></div>`;
+    return;
+  }
+  document.getElementById('pedidos-list').innerHTML=rows.map(p=>{
+    const pr=data.products.find(x=>x.id===p.prodId)||{nombre:'(eliminado)',modelo:'—'};
+    return `<div class="pedido-card">
+      <div class="ped-header">
+        <div>
+          <div class="ped-name">${pr.nombre}</div>
+          <div class="prod-code">${pr.modelo} · Cant: ${p.cant}</div>
+        </div>
+        ${estadoBadge(p.estado)}
+      </div>
+      <div class="ped-meta">
+        <div class="prod-info-item"><span class="info-label">Pago</span><span class="info-val">${p.pago}</span></div>
+        <div class="prod-info-item"><span class="info-label">ID</span><span class="info-val" style="font-family:var(--font-mono);font-size:11px">${p.id}</span></div>
+      </div>
+      <div class="ped-footer">
+        <button class="btn-icon" onclick="openEstadoDrawer('${p.id}')">🔄 Estado</button>
+        <button class="btn-icon danger" onclick="deletePedido('${p.id}')">🗑</button>
+        <span class="ped-date">${p.fecha}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function populatePedidoSelect(){
+  const sel=document.getElementById('ped-prod');
+  sel.innerHTML=data.products.map(p=>`<option value="${p.id}">${p.nombre} (stock: ${p.cant})</option>`).join('');
+  updateStockHint();
+}
+function updateStockHint(){
+  const sel=document.getElementById('ped-prod');
+  const p=data.products.find(x=>x.id===sel.value);
+  document.getElementById('ped-hint').textContent=p?`Disponible: ${p.cant} unidades`:'';
+}
+function savePedido(){
+  const prodId=document.getElementById('ped-prod').value;
+  const cant=parseInt(document.getElementById('ped-cant').value)||1;
+  const pago=document.getElementById('ped-pago').value;
+  const estado=document.getElementById('ped-estado').value;
+  const p=data.products.find(x=>x.id===prodId);
+  if(!p){toast('Seleccioná un producto','error');return;}
+  if(cant>p.cant){toast(`Stock insuficiente. Disponible: ${p.cant}`,'error');return;}
+  p.cant-=cant;
+  const id='PED-'+String(Date.now()).slice(-6);
+  const fecha=new Date().toISOString().split('T')[0];
+  data.pedidos.push({id,prodId,cant,pago,estado,fecha});
+  save(data);
+  closeDrawer('pedido');
+  renderPedidos();
+  renderStock();
+  toast('Pedido creado. Stock descontado.','success');
+}
+function openEstadoDrawer(id){
+  editPedId=id;
+  const p=data.pedidos.find(x=>x.id===id);
+  if(!p) return;
+  document.getElementById('edit-estado').value=p.estado;
+  openDrawer('estado');
+}
+function applyEstado(){
+  const p=data.pedidos.find(x=>x.id===editPedId);
+  if(!p) return;
+  p.estado=document.getElementById('edit-estado').value;
+  save(data);
+  closeDrawer('estado');
+  renderPedidos();
+  toast('Estado actualizado','success');
+}
+function deletePedido(id){
+  if(!confirm('¿Eliminar este pedido?')) return;
+  data.pedidos=data.pedidos.filter(p=>p.id!==id);
+  save(data);
+  renderPedidos();
+  toast('Pedido eliminado');
+}
+
+// ---- QR ----
+function handleScanTap(){
+  if(camStream){stopCamera();return;}
+  startCamera();
+}
+function startCamera(){
+  const wrap=document.getElementById('video-wrap');
+  const box=document.getElementById('qr-scan-box');
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})
+    .then(stream=>{
+      camStream=stream;
+      const vid=document.getElementById('qr-video');
+      vid.srcObject=stream;
+      wrap.style.display='block';
+      box.innerHTML='<div class="qr-scan-icon">⏹</div><div class="qr-scan-title">Tocá para detener</div><div class="qr-scan-sub">Apuntá el QR a la cámara</div>';
+      tryDecodeFromCamera();
+    })
+    .catch(()=>{
+      toast('No se pudo acceder a la cámara. Verificá los permisos.','error');
+    });
+}
+function stopCamera(){
+  if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}
+  if(scanInterval){clearInterval(scanInterval);scanInterval=null;}
+  document.getElementById('video-wrap').style.display='none';
+  const box=document.getElementById('qr-scan-box');
+  box.innerHTML='<div class="qr-scan-icon">📷</div><div class="qr-scan-title">Escanear código QR</div><div class="qr-scan-sub">Tocá para abrir la cámara</div>';
+}
+function tryDecodeFromCamera(){
+  if(typeof BarcodeDetector==='undefined') return;
+  const bd=new BarcodeDetector({formats:['qr_code']});
+  const vid=document.getElementById('qr-video');
+  scanInterval=setInterval(async()=>{
+    try{
+      const codes=await bd.detect(vid);
+      if(codes.length>0){
+        const code=codes[0].rawValue;
+        stopCamera();
+        handleQRCode(code);
+      }
+    }catch(e){}
+  },400);
+}
+function handleQRCode(code){
+  const p=data.products.find(x=>x.id===code||x.nombre===code);
+  const result=document.getElementById('qr-result');
+  const body=document.getElementById('qr-result-body');
+  if(p){
+    result.style.display='block';
+    body.innerHTML=`<strong>${p.nombre}</strong><br>${p.modelo}<br>Característica: ${p.caract}<br>Precio: $${p.precio.toLocaleString('es-AR')}<br>Stock actual: <strong>${p.cant} unidades</strong>`;
+    toast('Producto encontrado','success');
+  } else {
+    result.style.display='block';
+    body.innerHTML=`Código leído: <strong>${code}</strong><br>No se encontró en el inventario.`;
+    toast('Código no registrado en el inventario');
+  }
+}
+function simulateScan(){
+  if(!data.products.length){toast('No hay productos en el inventario','error');return;}
+  const p=data.products[Math.floor(Math.random()*data.products.length)];
+  handleQRCode(p.id);
+}
+function toggleQRGen(){
+  const s=document.getElementById('qr-gen-section');
+  s.style.display=s.style.display==='none'||!s.style.display?'block':'none';
+  populateQRSelect();
+}
+function populateQRSelect(){
+  const sel=document.getElementById('qr-select');
+  sel.innerHTML='<option value="">-- Elegí un producto --</option>'+
+    data.products.map(p=>`<option value="${p.id}">${p.nombre} (${p.id})</option>`).join('');
+}
+function drawQR(){
+  const id=document.getElementById('qr-select').value;
+  const wrap=document.getElementById('qr-canvas-wrap');
+  if(!id){wrap.style.display='none';return;}
+  const p=data.products.find(x=>x.id===id);
+  if(!p){wrap.style.display='none';return;}
+  wrap.style.display='block';
+  const c=document.getElementById('qr-canvas');
+  const ctx=c.getContext('2d');
+  const sz=200;
+  ctx.fillStyle='#ffffff';
+  ctx.fillRect(0,0,sz,sz);
+  ctx.fillStyle='#0f172a';
+  const cells=25;
+  const cell=Math.floor((sz-24)/cells);
+  const off=12;
+  function h(s){let v=5381;for(let i=0;i<s.length;i++)v=((v<<5)+v)+s.charCodeAt(i);return v>>>0;}
+  for(let r=0;r<cells;r++) for(let c2=0;c2<cells;c2++){
+    const inC7r=(r<7&&c2<7)||(r<7&&c2>cells-8)||(r>cells-8&&c2<7);
+    let fill=false;
+    if(inC7r){
+      const ir=(r<7)?r:(r-(cells-7));
+      const ic=(c2<7)?c2:(c2-(cells-7));
+      fill=(ir===0||ir===6||ic===0||ic===6)||(ir>=2&&ir<=4&&ic>=2&&ic<=4);
+    } else {
+      fill=(h(p.id+'-'+r+'-'+c2)%3)===0;
+    }
+    if(fill) ctx.fillRect(off+c2*cell,off+r*cell,cell-1,cell-1);
+  }
+  ctx.fillStyle='#334155';
+  ctx.font='bold 9px DM Mono, monospace';
+  ctx.textAlign='center';
+  ctx.fillText(p.id, sz/2, sz-3);
+  document.getElementById('qr-canvas-label').textContent=p.nombre;
+}
+function downloadQR(){
+  const c=document.getElementById('qr-canvas');
+  const a=document.createElement('a');
+  a.href=c.toDataURL('image/png');
+  const id=document.getElementById('qr-select').value;
+  a.download=`qr-${id||'producto'}.png`;
+  a.click();
+}
+
+// ---- TOAST ----
+function toast(msg,type=''){
+  const el=document.getElementById('toast');
+  el.textContent=msg;
+  el.className='toast '+(type||'');
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),2800);
+}
+
+// ---- INIT ----
+renderStats();
+renderStock();
+
+// ---- SERVICE WORKER ----
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+
+// ---- PWA INSTALL ----
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();
+  deferredPrompt=e;
+  const btn=document.createElement('button');
+  btn.className='btn-icon';
+  btn.innerHTML='📲 Instalar app';
+  btn.style.cssText='position:fixed;bottom:80px;right:16px;z-index:150;background:var(--accent);color:#0f172a;font-weight:700;border:none;padding:10px 16px;border-radius:var(--radius-sm);font-family:var(--font-display);font-size:13px;box-shadow:0 4px 20px rgba(56,189,248,0.3)';
+  btn.onclick=async()=>{
+    if(!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const{outcome}=await deferredPrompt.userChoice;
+    if(outcome==='accepted') toast('¡App instalada!','success');
+    deferredPrompt=null;
+    btn.remove();
+  };
+  document.body.appendChild(btn);
+});
+</script>
+</body>
+</html>
